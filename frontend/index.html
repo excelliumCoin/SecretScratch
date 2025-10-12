@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>ScratchFHEv2 • Sepolia</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Ethers v5 -->
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
+  <style>
+    :root{
+      --bg:#0b0b0b;          /* siyah */
+      --panel:#121212;       /* koyu */
+      --muted:#1b1b1b;
+      --text:#f7f7f7;        /* beyazımsı */
+      --sub:#cfcfcf;
+      --accent:#f6c90e;      /* koyu sarı */
+      --accent-2:#d4ad07;
+      --ok:#66d37e;
+      --err:#ff6b6b;
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:linear-gradient(180deg, #0a0a0a, #0d0d0d 40%, #0a0a0a);
+      color:var(--text); font:500 16px/1.6 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    .wrap{max-width: 1100px; margin:40px auto; padding:0 20px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px}
+    .brand{display:flex; align-items:center; gap:12px}
+    .logo{
+      width:44px; height:44px; border-radius:12px; background:
+      radial-gradient(120px 40px at 30% 30%, var(--accent), transparent 60%),
+      linear-gradient(135deg, #222, #111); box-shadow: var(--shadow);
+      display:grid; place-items:center; color:#111; font-weight:900
+    }
+    h1{margin:0; font-size:22px; letter-spacing:.3px}
+    .btn{
+      border:none; padding:12px 18px; border-radius:14px; cursor:pointer;
+      background:var(--accent); color:#111; font-weight:800;
+      box-shadow:0 8px 18px rgba(246,201,14,.25); transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+    }
+    .btn:hover{ transform: translateY(-1px); box-shadow:0 10px 22px rgba(246,201,14,.32); }
+    .btn:disabled{ opacity:.5; cursor:not-allowed }
+    .ghost{
+      background:transparent; color:var(--text); border:1.5px solid #2a2a2a;
+      box-shadow:none;
+    }
+    main{
+      display:grid; grid-template-columns: 1.2fr .8fr; gap:22px;
+    }
+    @media (max-width: 960px){ main{ grid-template-columns:1fr; } }
+    .card{
+      background: linear-gradient(180deg, #121212 0%, #101010 100%);
+      border:1px solid #1e1e1e; border-radius: var(--radius); padding:20px; box-shadow: var(--shadow);
+    }
+    .card h2{margin:0 0 12px 0; font-size:18px}
+    .muted{ color: var(--sub); font-size:13px }
+    .row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+    .input, .select{
+      width:100%; padding:12px 14px; background:var(--muted); border:1px solid #272727; color:var(--text);
+      border-radius:12px; outline:none;
+    }
+    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      background:#141414; border:1px solid #242424; padding:8px 12px; border-radius:999px; font-size:13px
+    }
+    .kpi{ display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin:10px 0 4px }
+    .kpi .cell{ background:#101010; border:1px solid #1e1e1e; border-radius:14px; padding:14px }
+    .kpi .val{ font-size:18px; font-weight:900; color:var(--accent); }
+    .tickets{ display:grid; gap:10px; margin-top:8px; max-height: 360px; overflow:auto; padding-right:4px }
+    .ticket{
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      background:#0f0f0f; border:1px solid #1c1c1c; border-radius:14px; padding:12px 14px;
+    }
+    .ticket .left{ display:flex; flex-direction:column }
+    .tag{ font-size:12px; padding:4px 8px; border-radius:999px; background:#151515; border:1px solid #242424; color:var(--sub) }
+    .ok{ color:var(--ok) } .err{ color:var(--err) }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px }
+    footer{ margin:18px 0; display:flex; justify-content:space-between; gap:12px; align-items:center }
+    .link{ color:var(--accent); text-decoration:none; border-bottom:1px dashed rgba(246,201,14,.45) }
+    .chip{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:#151515; border:1px solid #2a2a2a }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>ScratchFHEv2 — Sepolia</h1>
+          <div class="muted">Zama FHEVM (FHE.sol) | koyu sarı • siyah • beyaz</div>
+        </div>
+      </div>
+      <div class="row">
+        <div id="netPill" class="pill">Ağ: <span id="netName">–</span></div>
+        <button id="connectBtn" class="btn">Cüzdanı Bağla</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- SOL PANEL -->
+      <section class="card">
+        <h2>Oyun</h2>
+        <div class="kpi">
+          <div class="cell">
+            <div class="muted">Bilet Ücreti</div>
+            <div class="val" id="ticketPrice">–</div>
+          </div>
+          <div class="cell">
+            <div class="muted">Bakiye (Kontrat)</div>
+            <div class="val" id="bank">–</div>
+          </div>
+          <div class="cell">
+            <div class="muted">Toplam Bilet</div>
+            <div class="val" id="total">–</div>
+          </div>
+        </div>
+
+        <div style="height:6px"></div>
+
+        <div class="grid2">
+          <div>
+            <div class="muted">Nonce (otomatik 32 byte)</div>
+            <input class="input mono" id="nonceInput" placeholder="0x..." />
+          </div>
+          <div>
+            <div class="muted">Commit (otomatik hesaplanır)</div>
+            <input class="input mono" id="commitInput" placeholder="0x..." readonly />
+          </div>
+        </div>
+
+        <div style="height:10px"></div>
+        <div class="row">
+          <button class="btn" id="genBtn">Nonce Üret</button>
+          <button class="btn" id="buyBtn" disabled>Bilet Al</button>
+        </div>
+
+        <hr style="border:0; border-top:1px solid #222; margin:18px 0" />
+
+        <div class="grid2">
+          <div>
+            <div class="muted">Bilet ID</div>
+            <input class="input" id="scratchTicketId" placeholder="örn. 0" />
+          </div>
+          <div>
+            <div class="muted">Nonce (otomatik doldurulur)</div>
+            <input class="input mono" id="scratchNonce" placeholder="0x..." />
+          </div>
+        </div>
+
+        <div style="height:10px"></div>
+        <div class="row">
+          <button class="btn ghost" id="fillNonceBtn">Nonce’u Doldur</button>
+          <button class="btn" id="scratchBtn" disabled>Kazı (scratch)</button>
+        </div>
+
+        <div style="height:10px"></div>
+        <div class="row">
+          <button class="btn ghost" id="prizeBtn" disabled>Ödülü Göster</button>
+          <button class="btn" id="claimBtn" disabled>Çek (claim)</button>
+        </div>
+
+        <div style="height:14px"></div>
+        <div class="muted mono" id="status">Durum: –</div>
+      </section>
+
+      <!-- SAĞ PANEL -->
+      <section class="card">
+        <h2>Biletlerim</h2>
+        <div class="row">
+          <button class="btn ghost" id="refreshBtn">Yenile</button>
+          <span class="chip mono">Adres: <span id="addrShort">–</span></span>
+        </div>
+        <div class="tickets" id="tickets"></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="muted">Kontrat: <span class="mono">0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4</span></div>
+      <a class="link" target="_blank" id="explorerLink" href="#">Etherscan’da aç</a>
+    </footer>
+  </div>
+
+<script>
+(async function(){
+  const CONTRACT_ADDRESS = "0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4";
+  // ScratchFHEv2 ABI (public getter + oyun fonksiyonları)
+  const ABI = [
+    "function ticketPrice() view returns (uint256)",
+    "function bank() view returns (uint256)",
+    "function ticketsCount() view returns (uint256)",
+    "function tickets(uint256) view returns (address,uint64,bytes32,bool,bool,uint8,uint256,tuple())", // struct getter; son alan euint128 placeholder
+    "function ticketsOf(address) view returns (uint256[] memory)",
+    "function buyTicket(bytes32 commit) payable returns (uint256)",
+    "function scratch(uint256 ticketId, bytes32 nonce)",
+    "function prizeForClient(uint256 ticketId, address to) view returns (bytes memory)",
+    "function claim(uint256 ticketId)",
+    "event TicketBought(uint256 indexed ticketId, address indexed player, bytes32 commit)",
+    "event Scratched(uint256 indexed ticketId, uint8 tier, uint256 prizeWei)",
+    "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)"
+  ];
+
+  // UI refs
+  const $ = (id)=>document.getElementById(id);
+  const connectBtn = $("connectBtn");
+  const genBtn = $("genBtn");
+  const buyBtn = $("buyBtn");
+  const scratchBtn = $("scratchBtn");
+  const fillNonceBtn = $("fillNonceBtn");
+  const prizeBtn = $("prizeBtn");
+  const claimBtn = $("claimBtn");
+  const nonceInput = $("nonceInput");
+  const commitInput = $("commitInput");
+  const scratchTicketId = $("scratchTicketId");
+  const scratchNonce = $("scratchNonce");
+  const ticketPriceEl = $("ticketPrice");
+  const bankEl = $("bank");
+  const totalEl = $("total");
+  const ticketsEl = $("tickets");
+  const statusEl = $("status");
+  const netNameEl = $("netName");
+  const addrShortEl = $("addrShort");
+  const explorerLink = $("explorerLink");
+
+  let provider, signer, account, contract, ticketPriceWei;
+
+  function short(addr){ return addr ? addr.slice(0,6) + "…" + addr.slice(-4) : "–"; }
+  function setStatus(msg){ statusEl.textContent = "Durum: " + msg; }
+  function weiToEth(wei){ return ethers.utils.formatEther(wei || "0"); }
+  function hex32(bytes){ return ethers.utils.hexZeroPad(bytes, 32); }
+
+  function saveNonce(id, nonceHex){
+    const key = "scratch-nonces";
+    const data = JSON.parse(localStorage.getItem(key) || "{}");
+    data[id] = nonceHex;
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+  function getNonce(id){
+    const data = JSON.parse(localStorage.getItem("scratch-nonces") || "{}");
+    return data[id] || "";
+  }
+
+  async function connect(){
+    if(!window.ethereum){ alert("MetaMask gerekli."); return; }
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    signer = provider.getSigner();
+    account = await signer.getAddress();
+
+    const net = await provider.getNetwork();
+    netNameEl.textContent = net.name + " (chainId: " + net.chainId + ")";
+    addrShortEl.textContent = short(account);
+    explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+    connectBtn.textContent = "Bağlı: " + short(account);
+    connectBtn.disabled = true;
+    buyBtn.disabled = false;
+    scratchBtn.disabled = false;
+    prizeBtn.disabled = false;
+    claimBtn.disabled = false;
+
+    await refreshStats();
+    await loadMyTickets();
+  }
+
+  async function refreshStats(){
+    ticketPriceWei = await contract.ticketPrice();
+    ticketPriceEl.textContent = weiToEth(ticketPriceWei) + " ETH";
+    const bank = await contract.bank();
+    bankEl.textContent = weiToEth(bank) + " ETH";
+    const total = await contract.ticketsCount();
+    totalEl.textContent = total.toString();
+  }
+
+  async function loadMyTickets(){
+    if(!account) return;
+    ticketsEl.innerHTML = "";
+    const ids = await contract.ticketsOf(account);
+    if(ids.length === 0){
+      ticketsEl.innerHTML = `<div class="muted">Biletin yok.</div>`;
+      return;
+    }
+    for(const id of ids){
+      const t = await contract.tickets(id);
+      const status = t[3] ? (t[4] ? `<span class="ok">Kazındı + Çekildi</span>` : `<span class="ok">Kazındı</span>`) : `<span class="muted">Satın alındı</span>`;
+      const prize = weiToEth(t[6]) + " ETH";
+      const html = `
+        <div class="ticket">
+          <div class="left">
+            <div><b>#${id}</b> • <span class="tag">tier ${t[5]}</span></div>
+            <div class="muted mono">player: ${t[0]}</div>
+          </div>
+          <div class="left">
+            <div class="muted">ödül</div>
+            <div class="mono">${prize}</div>
+          </div>
+          <div class="left">
+            <div class="muted">durum</div>
+            <div>${status}</div>
+          </div>
+        </div>
+      `;
+      ticketsEl.insertAdjacentHTML("beforeend", html);
+    }
+  }
+
+  // --- Nonce & Commit ---
+  async function generateNonceAndCommit(){
+    if(!account){ return alert("Önce cüzdan bağla."); }
+    // 32 byte rastgele nonce
+    const nonceBytes = ethers.utils.randomBytes(32);
+    const nonceHex = ethers.utils.hexlify(nonceBytes);
+    nonceInput.value = nonceHex;
+
+    // commit = keccak256(abi.encode(player, nonce))
+    const commit = ethers.utils.solidityKeccak256(["address","bytes32"], [account, nonceHex]);
+    commitInput.value = commit;
+  }
+
+  // --- Buy ---
+  async function buy(){
+    try{
+      if(!ticketPriceWei) await refreshStats();
+      const commit = commitInput.value;
+      const nonceHex = nonceInput.value;
+      if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce 32-byte hex olmalı (0x + 64 hex).");
+      if(!/^0x[0-9a-fA-F]{64}$/.test(commit)) return alert("Commit 32-byte olmalı.");
+
+      setStatus("Bilet alınıyor…");
+      const tx = await contract.buyTicket(commit, { value: ticketPriceWei });
+      const rc = await tx.wait();
+      // Event’ten ticketId çek
+      const ev = rc.events.find(e => e.event === "TicketBought");
+      const id = ev ? ev.args.ticketId.toString() : null;
+      if(id != null){
+        saveNonce(id, nonceHex);
+        setStatus(`Bilet alındı (#${id}). Nonce kaydedildi.`);
+        scratchTicketId.value = id;
+      } else {
+        setStatus("Bilet alındı, fakat event okunamadı. (Etherscan’dan bakabilirsin.)");
+      }
+      await refreshStats();
+      await loadMyTickets();
+    }catch(err){
+      console.error(err);
+      setStatus("Hata: " + (err?.error?.message || err?.message || err));
+    }
+  }
+
+  // --- Fill nonce from localStorage ---
+  function fillNonce(){
+    const id = scratchTicketId.value.trim();
+    if(id === "") return alert("Bir bilet ID gir.");
+    const n = getNonce(id);
+    if(!n) { setStatus("Bu ID için localStorage’da nonce bulunamadı."); return; }
+    scratchNonce.value = n;
+    setStatus("Nonce dolduruldu.");
+  }
+
+  // --- Scratch ---
+  async function scratch(){
+    try{
+      const id = scratchTicketId.value.trim();
+      const nonceHex = scratchNonce.value.trim();
+      if(id === "") return alert("Bilet ID gir.");
+      if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce 32-byte hex olmalı.");
+
+      setStatus("Kazınıyor…");
+      const tx = await contract.scratch(ethers.BigNumber.from(id), nonceHex);
+      await tx.wait();
+      setStatus("Kazıma tamam.");
+
+      await loadMyTickets();
+    }catch(err){
+      console.error(err);
+      setStatus("Hata: " + (err?.error?.message || err?.message || err));
+    }
+  }
+
+  // --- Prize for client (bytes -> uint256) ---
+  async function showPrize(){
+    try{
+      const id = scratchTicketId.value.trim();
+      if(id === "") return alert("Bilet ID gir.");
+      const data = await contract.prizeForClient(ethers.BigNumber.from(id), account);
+      // bytes içinden uint256 decode
+      const [prizeWei] = ethers.utils.defaultAbiCoder.decode(["uint256"], data);
+      const eth = weiToEth(prizeWei);
+      setStatus(`Ödül: ${eth} ETH`);
+      // otomatik: ödül > 0 ise claim butonu öne çıkar
+      if(ethers.BigNumber.from(prizeWei).gt(0)) {
+        claimBtn.classList.remove("ghost");
+      }
+    }catch(err){
+      console.error(err);
+      setStatus("Hata: " + (err?.error?.message || err?.message || err));
+    }
+  }
+
+  // --- Claim ---
+  async function claim(){
+    try{
+      const id = scratchTicketId.value.trim();
+      if(id === "") return alert("Bilet ID gir.");
+      setStatus("Ödül çekiliyor…");
+      const tx = await contract.claim(ethers.BigNumber.from(id));
+      await tx.wait();
+      setStatus("Ödül çekildi.");
+      await refreshStats();
+      await loadMyTickets();
+    }catch(err){
+      console.error(err);
+      setStatus("Hata: " + (err?.error?.message || err?.message || err));
+    }
+  }
+
+  // Bindings
+  connectBtn.onclick = connect;
+  genBtn.onclick = generateNonceAndCommit;
+  buyBtn.onclick = buy;
+  fillNonceBtn.onclick = fillNonce;
+  scratchBtn.onclick = scratch;
+  prizeBtn.onclick = showPrize;
+  claimBtn.onclick = claim;
+
+  // init
+  $("explorerLink").href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+})();
+</script>
+</body>
+</html>
