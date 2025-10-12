@@ -48,9 +48,7 @@
       background:transparent; color:var(--text); border:1.5px solid #2a2a2a;
       box-shadow:none;
     }
-    main{
-      display:grid; grid-template-columns: 1.2fr .8fr; gap:22px;
-    }
+    main{ display:grid; grid-template-columns: 1.2fr .8fr; gap:22px; }
     @media (max-width:960px){ main{ grid-template-columns:1fr; } }
     .card{
       background: linear-gradient(180deg, #121212 0%, #101010 100%);
@@ -102,7 +100,7 @@
     </header>
 
     <main>
-      <!-- LEFT PANEL -->
+      <!-- LEFT -->
       <section class="card">
         <h2>Game</h2>
         <div class="kpi">
@@ -128,7 +126,7 @@
             <input class="input mono" id="nonceInput" placeholder="0x…" />
           </div>
           <div>
-            <div class="muted">Commit (auto computed)</div>
+            <div class="muted">Commit (auto)</div>
             <input class="input mono" id="commitInput" placeholder="0x…" readonly />
           </div>
         </div>
@@ -168,7 +166,7 @@
         <div class="muted mono" id="status">Status: –</div>
       </section>
 
-      <!-- RIGHT PANEL -->
+      <!-- RIGHT -->
       <section class="card">
         <h2>My Tickets</h2>
         <div class="row">
@@ -187,8 +185,12 @@
 
 <script>
 (async function () {
+  // --- Config ---
   const CONTRACT_ADDRESS = "0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4";
-  // ScratchFHEv2 ABI (public getter + game functions)
+  const PUBLIC_RPC = "https://ethereum-sepolia.publicnode.com";
+  const SEPOLIA_HEX = "0xaa36a7"; // 11155111
+
+  // --- ABI ---
   const ABI = [
     "function ticketPrice() view returns (uint256)",
     "function bank() view returns (uint256)",
@@ -204,7 +206,7 @@
     "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)"
   ];
 
-  // UI refs
+  // --- DOM ---
   const $ = (id) => document.getElementById(id);
   const connectBtn = $("connectBtn");
   const genBtn = $("genBtn");
@@ -226,10 +228,10 @@
   const addrShortEl = $("addrShort");
   const explorerLink = $("explorerLink");
 
+  // --- State ---
   let provider, signer, account, contract, ticketPriceWei;
 
-  const PUBLIC_RPC = "https://ethereum-sepolia.publicnode.com";
-
+  // --- Utils ---
   function short(addr){ return addr ? addr.slice(0,6) + "…" + addr.slice(-4) : "–"; }
   function setStatus(msg){ statusEl.textContent = "Status: " + msg; }
   function weiToEth(wei){ return ethers.utils.formatEther(wei || "0"); }
@@ -245,47 +247,39 @@
     return data[id] || "";
   }
 
-  async function connect(){
-    // Try to detect MetaMask specifically; fall back to read-only if not present
-    const mm = await detectEthereumProvider({ mustBeMetaMask: true });
-
-    if (!mm) {
-      provider = new ethers.providers.JsonRpcProvider(PUBLIC_RPC);
-      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
-
-      netNameEl.textContent = "Sepolia (read-only)";
-      explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-
-      connectBtn.textContent = "MetaMask not found";
-      buyBtn.disabled = scratchBtn.disabled = claimBtn.disabled = true;
-      prizeBtn.disabled = false;
-
-      await refreshStats();
-      setStatus("Read-only mode. Install/enable MetaMask to make transactions.");
-      return;
+  async function ensureSepolia(eth) {
+    const chainId = await eth.request({ method: "eth_chainId" });
+    if (chainId === SEPOLIA_HEX) return true;
+    try {
+      await eth.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: SEPOLIA_HEX }],
+      });
+      return true;
+    } catch (err) {
+      if (err?.code === 4902) {
+        try {
+          await eth.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: SEPOLIA_HEX,
+              chainName: "Sepolia",
+              rpcUrls: [PUBLIC_RPC],
+              nativeCurrency: { name: "Sepolia ETH", symbol: "SEP", decimals: 18 },
+              blockExplorerUrls: ["https://sepolia.etherscan.io"]
+            }]
+          });
+          return true;
+        } catch (e2) {
+          console.error("add chain rejected", e2);
+          setStatus("User rejected adding Sepolia.");
+          return false;
+        }
+      }
+      console.error("switch chain failed", err);
+      setStatus("Switch to Sepolia in MetaMask.");
+      return false;
     }
-
-    // Full power with MetaMask
-    await mm.request({ method: "eth_requestAccounts" });
-    provider = new ethers.providers.Web3Provider(mm, "any");
-    signer = provider.getSigner();
-    account = await signer.getAddress();
-    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
-
-    const net = await provider.getNetwork();
-    netNameEl.textContent = net.name + " (chainId: " + net.chainId + ")";
-    addrShortEl.textContent = short(account);
-    explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-
-    connectBtn.textContent = "Connected: " + short(account);
-    connectBtn.disabled = true;
-    buyBtn.disabled = false;
-    scratchBtn.disabled = false;
-    prizeBtn.disabled = false;
-    claimBtn.disabled = false;
-
-    await refreshStats();
-    await loadMyTickets();
   }
 
   async function refreshStats(){
@@ -331,20 +325,15 @@
     }
   }
 
-  // --- Nonce & Commit ---
   async function generateNonceAndCommit(){
     if(!account){ return alert("Connect wallet first."); }
-    // 32-byte random nonce
     const nonceBytes = ethers.utils.randomBytes(32);
     const nonceHex = ethers.utils.hexlify(nonceBytes);
     nonceInput.value = nonceHex;
-
-    // commit = keccak256(abi.encode(player, nonce))
     const commit = ethers.utils.solidityKeccak256(["address","bytes32"], [account, nonceHex]);
     commitInput.value = commit;
   }
 
-  // --- Buy ---
   async function buy(){
     try{
       if(!ticketPriceWei) await refreshStats();
@@ -373,7 +362,6 @@
     }
   }
 
-  // --- Fill nonce from localStorage ---
   function fillNonce(){
     const id = scratchTicketId.value.trim();
     if(id === "") return alert("Enter a ticket ID.");
@@ -383,7 +371,6 @@
     setStatus("Nonce filled.");
   }
 
-  // --- Scratch ---
   async function scratch(){
     try{
       const id = scratchTicketId.value.trim();
@@ -402,7 +389,6 @@
     }
   }
 
-  // --- Prize for client (bytes -> uint256) ---
   async function showPrize(){
     try{
       const id = scratchTicketId.value.trim();
@@ -420,7 +406,6 @@
     }
   }
 
-  // --- Claim ---
   async function claim(){
     try{
       const id = scratchTicketId.value.trim();
@@ -437,7 +422,68 @@
     }
   }
 
+  async function connect(){
+    try {
+      let eth = await detectEthereumProvider({ mustBeMetaMask: true });
+      if (!eth && window.ethereum) eth = window.ethereum;
+
+      if (!eth) {
+        // Read-only fallback
+        provider = new ethers.providers.JsonRpcProvider(PUBLIC_RPC);
+        contract  = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+        netNameEl.textContent = "Sepolia (read-only)";
+        explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+        connectBtn.textContent = "MetaMask not detected";
+        buyBtn.disabled = scratchBtn.disabled = claimBtn.disabled = true;
+        prizeBtn.disabled = false;
+        await refreshStats();
+        setStatus("Read-only mode. Install/enable MetaMask to make transactions.");
+        return;
+      }
+
+      // request accounts (handle common errors)
+      try {
+        await eth.request({ method: "eth_requestAccounts" });
+      } catch (reqErr) {
+        if (reqErr?.code === -32002) { setStatus("MetaMask request pending. Open the extension window."); return; }
+        if (reqErr?.code === 4001)   { setStatus("Connection request rejected."); return; }
+        console.error("eth_requestAccounts error", reqErr);
+        setStatus("Failed to request accounts. See console.");
+        return;
+      }
+
+      // ensure Sepolia
+      const ok = await ensureSepolia(eth);
+      if (!ok) return;
+
+      provider = new ethers.providers.Web3Provider(eth, "any");
+      signer   = provider.getSigner();
+      account  = await signer.getAddress();
+      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+      const net = await provider.getNetwork();
+      netNameEl.textContent = `${net.name} (chainId: ${net.chainId})`;
+      addrShortEl.textContent = short(account);
+      explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+
+      connectBtn.textContent = "Connected: " + short(account);
+      connectBtn.disabled = true;
+      buyBtn.disabled = scratchBtn.disabled = prizeBtn.disabled = claimBtn.disabled = false;
+
+      eth.on?.("accountsChanged", () => location.reload());
+      eth.on?.("chainChanged",   () => location.reload());
+
+      await refreshStats();
+      await loadMyTickets();
+      setStatus("Connected.");
+    } catch (err) {
+      console.error("connect() failed", err);
+      setStatus("Connect failed. See console for details.");
+    }
+  }
+
   // Bindings
+  $("explorerLink").href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
   connectBtn.onclick = connect;
   genBtn.onclick = generateNonceAndCommit;
   buyBtn.onclick = buy;
@@ -446,9 +492,7 @@
   prizeBtn.onclick = showPrize;
   claimBtn.onclick = claim;
 
-  // Init
-  $("explorerLink").href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-  // Try to auto-init: will become read-only if MetaMask isn’t injected
+  // Auto-init (loads read-only stats if MetaMask not injected)
   connect();
 })();
 </script>
