@@ -4,83 +4,72 @@
   <meta charset="utf-8" />
   <title>ScratchFHEv2 • Sepolia</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <!-- Ethers v5 -->
-  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
+
+  <!-- Robust ethers v5 UMD loader (CDN fallback: Cloudflare -> jsDelivr) -->
+  <script>
+    window.__loadEthers = new Promise((resolve, reject) => {
+      function done() {
+        if (window.ethers) resolve();
+        else reject(new Error("ethers not available after load"));
+      }
+      const s1 = document.createElement("script");
+      s1.src = "https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js";
+      s1.onload = done;
+      s1.onerror = () => {
+        const s2 = document.createElement("script");
+        s2.src = "https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js";
+        s2.onload = done;
+        s2.onerror = () => reject(new Error("Failed to load ethers from both CDNs"));
+        document.head.appendChild(s2);
+      };
+      document.head.appendChild(s1);
+    });
+  </script>
   <!-- Reliable MetaMask detection -->
   <script src="https://unpkg.com/@metamask/detect-provider/dist/detect-provider.min.js"></script>
+
   <style>
     :root{
-      --bg:#0b0b0b;
-      --panel:#121212;
-      --muted:#1b1b1b;
-      --text:#f7f7f7;
-      --sub:#cfcfcf;
-      --accent:#f6c90e;      /* dark gold */
-      --accent-2:#d4ad07;
-      --ok:#66d37e;
-      --err:#ff6b6b;
-      --shadow: 0 12px 30px rgba(0,0,0,.35);
-      --radius: 16px;
+      --bg:#0b0b0b; --panel:#121212; --muted:#1b1b1b; --text:#f7f7f7; --sub:#cfcfcf;
+      --accent:#f6c90e; --accent-2:#d4ad07; --ok:#66d37e; --err:#ff6b6b;
+      --shadow:0 12px 30px rgba(0,0,0,.35); --radius:16px;
     }
     *{box-sizing:border-box}
-    body{
-      margin:0; background:linear-gradient(180deg, #0a0a0a, #0d0d0d 40%, #0a0a0a);
-      color:var(--text); font:500 16px/1.6 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-    }
-    .wrap{max-width:1100px; margin:40px auto; padding:0 20px}
-    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px}
-    .brand{display:flex; align-items:center; gap:12px}
-    .logo{
-      width:44px; height:44px; border-radius:12px; background:
-        radial-gradient(120px 40px at 30% 30%, var(--accent), transparent 60%),
-        linear-gradient(135deg, #222, #111); box-shadow: var(--shadow);
-      display:grid; place-items:center; color:#111; font-weight:900
-    }
-    h1{margin:0; font-size:22px; letter-spacing:.3px}
-    .btn{
-      border:none; padding:12px 18px; border-radius:14px; cursor:pointer;
-      background:var(--accent); color:#111; font-weight:800;
-      box-shadow:0 8px 18px rgba(246,201,14,.25); transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
-    }
-    .btn:hover{ transform: translateY(-1px); box-shadow:0 10px 22px rgba(246,201,14,.32); }
-    .btn:disabled{ opacity:.5; cursor:not-allowed }
-    .ghost{
-      background:transparent; color:var(--text); border:1.5px solid #2a2a2a;
-      box-shadow:none;
-    }
-    main{ display:grid; grid-template-columns: 1.2fr .8fr; gap:22px; }
-    @media (max-width:960px){ main{ grid-template-columns:1fr; } }
-    .card{
-      background: linear-gradient(180deg, #121212 0%, #101010 100%);
-      border:1px solid #1e1e1e; border-radius: var(--radius); padding:20px; box-shadow: var(--shadow);
-    }
-    .card h2{margin:0 0 12px 0; font-size:18px}
-    .muted{ color: var(--sub); font-size:13px }
-    .row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap }
-    .input, .select{
-      width:100%; padding:12px 14px; background:var(--muted); border:1px solid #272727; color:var(--text);
-      border-radius:12px; outline:none;
-    }
-    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px }
-    .pill{
-      display:inline-flex; align-items:center; gap:8px;
-      background:#141414; border:1px solid #242424; padding:8px 12px; border-radius:999px; font-size:13px
-    }
-    .kpi{ display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin:10px 0 4px }
-    .kpi .cell{ background:#101010; border:1px solid #1e1e1e; border-radius:14px; padding:14px }
-    .kpi .val{ font-size:18px; font-weight:900; color:var(--accent); }
-    .tickets{ display:grid; gap:10px; margin-top:8px; max-height:360px; overflow:auto; padding-right:4px }
-    .ticket{
-      display:flex; justify-content:space-between; align-items:center; gap:10px;
-      background:#0f0f0f; border:1px solid #1c1c1c; border-radius:14px; padding:12px 14px;
-    }
-    .ticket .left{ display:flex; flex-direction:column }
-    .tag{ font-size:12px; padding:4px 8px; border-radius:999px; background:#151515; border:1px solid #242424; color:var(--sub) }
-    .ok{ color:var(--ok) } .err{ color:var(--err) }
-    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px }
-    footer{ margin:18px 0; display:flex; justify-content:space-between; gap:12px; align-items:center }
-    .link{ color:var(--accent); text-decoration:none; border-bottom:1px dashed rgba(246,201,14,.45) }
-    .chip{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:#151515; border:1px solid #2a2a2a }
+    body{margin:0; background:linear-gradient(180deg,#0a0a0a,#0d0d0d 40%,#0a0a0a);
+      color:var(--text); font:500 16px/1.6 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;}
+    .wrap{max-width:1100px;margin:40px auto;padding:0 20px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:12px;background:
+      radial-gradient(120px 40px at 30% 30%,var(--accent),transparent 60%),linear-gradient(135deg,#222,#111);
+      box-shadow:var(--shadow);display:grid;place-items:center;color:#111;font-weight:900}
+    h1{margin:0;font-size:22px;letter-spacing:.3px}
+    .btn{border:none;padding:12px 18px;border-radius:14px;cursor:pointer;background:var(--accent);color:#111;font-weight:800;
+      box-shadow:0 8px 18px rgba(246,201,14,.25);transition:transform .12s,box-shadow .12s,background .12s}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(246,201,14,.32)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .ghost{background:transparent;color:var(--text);border:1.5px solid #2a2a2a;box-shadow:none}
+    main{display:grid;grid-template-columns:1.2fr .8fr;gap:22px}
+    @media (max-width:960px){main{grid-template-columns:1fr}}
+    .card{background:linear-gradient(180deg,#121212 0%,#101010 100%);border:1px solid #1e1e1e;border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+    .card h2{margin:0 0 12px 0;font-size:18px}
+    .muted{color:var(--sub);font-size:13px}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .input,.select{width:100%;padding:12px 14px;background:var(--muted);border:1px solid #272727;color:var(--text);border-radius:12px;outline:none}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:#141414;border:1px solid #242424;padding:8px 12px;border-radius:999px;font-size:13px}
+    .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0 4px}
+    .kpi .cell{background:#101010;border:1px solid #1e1e1e;border-radius:14px;padding:14px}
+    .kpi .val{font-size:18px;font-weight:900;color:var(--accent)}
+    .tickets{display:grid;gap:10px;margin-top:8px;max-height:360px;overflow:auto;padding-right:4px}
+    .ticket{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f0f0f;border:1px solid #1c1c1c;border-radius:14px;padding:12px 14px}
+    .ticket .left{display:flex;flex-direction:column}
+    .tag{font-size:12px;padding:4px 8px;border-radius:999px;background:#151515;border:1px solid #242424;color:var(--sub)}
+    .ok{color:var(--ok)} .err{color:var(--err)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+    footer{margin:18px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .link{color:var(--accent);text-decoration:none;border-bottom:1px dashed rgba(246,201,14,.45)}
+    .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#151515;border:1px solid #2a2a2a}
   </style>
 </head>
 <body>
@@ -137,7 +126,7 @@
           <button class="btn" id="buyBtn" disabled>Buy Ticket</button>
         </div>
 
-        <hr style="border:0; border-top:1px solid #222; margin:18px 0" />
+        <hr style="border:0;border-top:1px solid #222;margin:18px 0" />
 
         <div class="grid2">
           <div>
@@ -183,318 +172,259 @@
     </footer>
   </div>
 
-<script>
-(async function () {
-  // --- Config ---
-  const CONTRACT_ADDRESS = "0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4";
-  const PUBLIC_RPC = "https://ethereum-sepolia.publicnode.com";
-  const SEPOLIA_HEX = "0xaa36a7"; // 11155111
+  <script>
+  (async function () {
+    // Wait for ethers to be available
+    try { await window.__loadEthers; }
+    catch (e) { console.error(e); alert("Failed to load ethers.js. Disable ad-blockers and reload."); return; }
 
-  // --- ABI ---
-  const ABI = [
-    "function ticketPrice() view returns (uint256)",
-    "function bank() view returns (uint256)",
-    "function ticketsCount() view returns (uint256)",
-    "function tickets(uint256) view returns (address,uint64,bytes32,bool,bool,uint8,uint256,tuple())",
-    "function ticketsOf(address) view returns (uint256[] memory)",
-    "function buyTicket(bytes32 commit) payable returns (uint256)",
-    "function scratch(uint256 ticketId, bytes32 nonce)",
-    "function prizeForClient(uint256 ticketId, address to) view returns (bytes memory)",
-    "function claim(uint256 ticketId)",
-    "event TicketBought(uint256 indexed ticketId, address indexed player, bytes32 commit)",
-    "event Scratched(uint256 indexed ticketId, uint8 tier, uint256 prizeWei)",
-    "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)"
-  ];
+    // --- Config ---
+    const CONTRACT_ADDRESS = "0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4";
+    const PUBLIC_RPC = "https://ethereum-sepolia.publicnode.com";
+    const SEPOLIA_HEX = "0xaa36a7"; // 11155111
 
-  // --- DOM ---
-  const $ = (id) => document.getElementById(id);
-  const connectBtn = $("connectBtn");
-  const genBtn = $("genBtn");
-  const buyBtn = $("buyBtn");
-  const scratchBtn = $("scratchBtn");
-  const fillNonceBtn = $("fillNonceBtn");
-  const prizeBtn = $("prizeBtn");
-  const claimBtn = $("claimBtn");
-  const nonceInput = $("nonceInput");
-  const commitInput = $("commitInput");
-  const scratchTicketId = $("scratchTicketId");
-  const scratchNonce = $("scratchNonce");
-  const ticketPriceEl = $("ticketPrice");
-  const bankEl = $("bank");
-  const totalEl = $("total");
-  const ticketsEl = $("tickets");
-  const statusEl = $("status");
-  const netNameEl = $("netName");
-  const addrShortEl = $("addrShort");
-  const explorerLink = $("explorerLink");
+    // --- ABI ---
+    const ABI = [
+      "function ticketPrice() view returns (uint256)",
+      "function bank() view returns (uint256)",
+      "function ticketsCount() view returns (uint256)",
+      "function tickets(uint256) view returns (address,uint64,bytes32,bool,bool,uint8,uint256,tuple())",
+      "function ticketsOf(address) view returns (uint256[] memory)",
+      "function buyTicket(bytes32 commit) payable returns (uint256)",
+      "function scratch(uint256 ticketId, bytes32 nonce)",
+      "function prizeForClient(uint256 ticketId, address to) view returns (bytes memory)",
+      "function claim(uint256 ticketId)",
+      "event TicketBought(uint256 indexed ticketId, address indexed player, bytes32 commit)",
+      "event Scratched(uint256 indexed ticketId, uint8 tier, uint256 prizeWei)",
+      "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)"
+    ];
 
-  // --- State ---
-  let provider, signer, account, contract, ticketPriceWei;
+    // --- DOM ---
+    const $ = (id) => document.getElementById(id);
+    const connectBtn = $("connectBtn");
+    const genBtn = $("genBtn");
+    const buyBtn = $("buyBtn");
+    const scratchBtn = $("scratchBtn");
+    const fillNonceBtn = $("fillNonceBtn");
+    const prizeBtn = $("prizeBtn");
+    const claimBtn = $("claimBtn");
+    const nonceInput = $("nonceInput");
+    const commitInput = $("commitInput");
+    const scratchTicketId = $("scratchTicketId");
+    const scratchNonce = $("scratchNonce");
+    const ticketPriceEl = $("ticketPrice");
+    const bankEl = $("bank");
+    const totalEl = $("total");
+    const ticketsEl = $("tickets");
+    const statusEl = $("status");
+    const netNameEl = $("netName");
+    const addrShortEl = $("addrShort");
+    const explorerLink = $("explorerLink");
 
-  // --- Utils ---
-  function short(addr){ return addr ? addr.slice(0,6) + "…" + addr.slice(-4) : "–"; }
-  function setStatus(msg){ statusEl.textContent = "Status: " + msg; }
-  function weiToEth(wei){ return ethers.utils.formatEther(wei || "0"); }
+    // --- State ---
+    let provider, signer, account, contract, ticketPriceWei;
 
-  function saveNonce(id, nonceHex){
-    const key = "scratch-nonces";
-    const data = JSON.parse(localStorage.getItem(key) || "{}");
-    data[id] = nonceHex;
-    localStorage.setItem(key, JSON.stringify(data));
-  }
-  function getNonce(id){
-    const data = JSON.parse(localStorage.getItem("scratch-nonces") || "{}");
-    return data[id] || "";
-  }
-
-  async function ensureSepolia(eth) {
-    const chainId = await eth.request({ method: "eth_chainId" });
-    if (chainId === SEPOLIA_HEX) return true;
-    try {
-      await eth.request({
-        method: "wallet_switchEthereumChain",
-        params: [{ chainId: SEPOLIA_HEX }],
-      });
-      return true;
-    } catch (err) {
-      if (err?.code === 4902) {
-        try {
-          await eth.request({
-            method: "wallet_addEthereumChain",
-            params: [{
-              chainId: SEPOLIA_HEX,
-              chainName: "Sepolia",
-              rpcUrls: [PUBLIC_RPC],
-              nativeCurrency: { name: "Sepolia ETH", symbol: "SEP", decimals: 18 },
-              blockExplorerUrls: ["https://sepolia.etherscan.io"]
-            }]
-          });
-          return true;
-        } catch (e2) {
-          console.error("add chain rejected", e2);
-          setStatus("User rejected adding Sepolia.");
-          return false;
-        }
-      }
-      console.error("switch chain failed", err);
-      setStatus("Switch to Sepolia in MetaMask.");
-      return false;
+    // --- Utils ---
+    function short(addr){ return addr ? addr.slice(0,6) + "…" + addr.slice(-4) : "–"; }
+    function setStatus(msg){ statusEl.textContent = "Status: " + msg; }
+    function weiToEth(wei){ return ethers.utils.formatEther(wei || "0"); }
+    function saveNonce(id, nonceHex){
+      const key = "scratch-nonces";
+      const data = JSON.parse(localStorage.getItem(key) || "{}");
+      data[id] = nonceHex; localStorage.setItem(key, JSON.stringify(data));
     }
-  }
-
-  async function refreshStats(){
-    ticketPriceWei = await contract.ticketPrice();
-    ticketPriceEl.textContent = weiToEth(ticketPriceWei) + " ETH";
-    const bank = await contract.bank();
-    bankEl.textContent = weiToEth(bank) + " ETH";
-    const total = await contract.ticketsCount();
-    totalEl.textContent = total.toString();
-  }
-
-  async function loadMyTickets(){
-    if(!account){ ticketsEl.innerHTML = `<div class="muted">Connect wallet to see your tickets.</div>`; return; }
-    ticketsEl.innerHTML = "";
-    const ids = await contract.ticketsOf(account);
-    if(ids.length === 0){
-      ticketsEl.innerHTML = `<div class="muted">No tickets yet.</div>`;
-      return;
+    function getNonce(id){
+      const data = JSON.parse(localStorage.getItem("scratch-nonces") || "{}");
+      return data[id] || "";
     }
-    for(const id of ids){
-      const t = await contract.tickets(id);
-      const status = t[3]
-        ? (t[4] ? `<span class="ok">Scratched + Claimed</span>` : `<span class="ok">Scratched</span>`)
-        : `<span class="muted">Purchased</span>`;
-      const prize = weiToEth(t[6]) + " ETH";
-      const html = `
-        <div class="ticket">
-          <div class="left">
-            <div><b>#${id}</b> • <span class="tag">tier ${t[5]}</span></div>
-            <div class="muted mono">player: ${t[0]}</div>
-          </div>
-          <div class="left">
-            <div class="muted">prize</div>
-            <div class="mono">${prize}</div>
-          </div>
-          <div class="left">
-            <div class="muted">status</div>
-            <div>${status}</div>
-          </div>
-        </div>
-      `;
-      ticketsEl.insertAdjacentHTML("beforeend", html);
-    }
-  }
 
-  async function generateNonceAndCommit(){
-    if(!account){ return alert("Connect wallet first."); }
-    const nonceBytes = ethers.utils.randomBytes(32);
-    const nonceHex = ethers.utils.hexlify(nonceBytes);
-    nonceInput.value = nonceHex;
-    const commit = ethers.utils.solidityKeccak256(["address","bytes32"], [account, nonceHex]);
-    commitInput.value = commit;
-  }
-
-  async function buy(){
-    try{
-      if(!ticketPriceWei) await refreshStats();
-      const commit = commitInput.value;
-      const nonceHex = nonceInput.value;
-      if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex (0x + 64 hex).");
-      if(!/^0x[0-9a-fA-F]{64}$/.test(commit)) return alert("Commit must be 32-byte hex.");
-
-      setStatus("Purchasing ticket…");
-      const tx = await contract.buyTicket(commit, { value: ticketPriceWei });
-      const rc = await tx.wait();
-      const ev = rc.events.find(e => e.event === "TicketBought");
-      const id = ev ? ev.args.ticketId.toString() : null;
-      if(id != null){
-        saveNonce(id, nonceHex);
-        setStatus(`Ticket bought (#${id}). Nonce saved.`);
-        scratchTicketId.value = id;
-      } else {
-        setStatus("Ticket bought, but event not found (check Etherscan).");
-      }
-      await refreshStats();
-      await loadMyTickets();
-    }catch(err){
-      console.error(err);
-      setStatus("Error: " + (err?.error?.message || err?.message || err));
-    }
-  }
-
-  function fillNonce(){
-    const id = scratchTicketId.value.trim();
-    if(id === "") return alert("Enter a ticket ID.");
-    const n = getNonce(id);
-    if(!n) { setStatus("No nonce found in localStorage for this ticket id."); return; }
-    scratchNonce.value = n;
-    setStatus("Nonce filled.");
-  }
-
-  async function scratch(){
-    try{
-      const id = scratchTicketId.value.trim();
-      const nonceHex = scratchNonce.value.trim();
-      if(id === "") return alert("Enter a ticket ID.");
-      if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex.");
-
-      setStatus("Scratching…");
-      const tx = await contract.scratch(ethers.BigNumber.from(id), nonceHex);
-      await tx.wait();
-      setStatus("Scratch done.");
-      await loadMyTickets();
-    }catch(err){
-      console.error(err);
-      setStatus("Error: " + (err?.error?.message || err?.message || err));
-    }
-  }
-
-  async function showPrize(){
-    try{
-      const id = scratchTicketId.value.trim();
-      if(id === "") return alert("Enter a ticket ID.");
-      const data = await contract.prizeForClient(ethers.BigNumber.from(id), account);
-      const [prizeWei] = ethers.utils.defaultAbiCoder.decode(["uint256"], data);
-      const eth = weiToEth(prizeWei);
-      setStatus(`Prize: ${eth} ETH`);
-      if(ethers.BigNumber.from(prizeWei).gt(0)) {
-        claimBtn.classList.remove("ghost");
-      }
-    }catch(err){
-      console.error(err);
-      setStatus("Error: " + (err?.error?.message || err?.message || err));
-    }
-  }
-
-  async function claim(){
-    try{
-      const id = scratchTicketId.value.trim();
-      if(id === "") return alert("Enter a ticket ID.");
-      setStatus("Claiming…");
-      const tx = await contract.claim(ethers.BigNumber.from(id));
-      await tx.wait();
-      setStatus("Claimed.");
-      await refreshStats();
-      await loadMyTickets();
-    }catch(err){
-      console.error(err);
-      setStatus("Error: " + (err?.error?.message || err?.message || err));
-    }
-  }
-
-  async function connect(){
-    try {
-      let eth = await detectEthereumProvider({ mustBeMetaMask: true });
-      if (!eth && window.ethereum) eth = window.ethereum;
-
-      if (!eth) {
-        // Read-only fallback
-        provider = new ethers.providers.JsonRpcProvider(PUBLIC_RPC);
-        contract  = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
-        netNameEl.textContent = "Sepolia (read-only)";
-        explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-        connectBtn.textContent = "MetaMask not detected";
-        buyBtn.disabled = scratchBtn.disabled = claimBtn.disabled = true;
-        prizeBtn.disabled = false;
-        await refreshStats();
-        setStatus("Read-only mode. Install/enable MetaMask to make transactions.");
-        return;
-      }
-
-      // request accounts (handle common errors)
+    async function ensureSepolia(eth) {
+      const chainId = await eth.request({ method: "eth_chainId" });
+      if (chainId === SEPOLIA_HEX) return true;
       try {
-        await eth.request({ method: "eth_requestAccounts" });
-      } catch (reqErr) {
-        if (reqErr?.code === -32002) { setStatus("MetaMask request pending. Open the extension window."); return; }
-        if (reqErr?.code === 4001)   { setStatus("Connection request rejected."); return; }
-        console.error("eth_requestAccounts error", reqErr);
-        setStatus("Failed to request accounts. See console.");
-        return;
+        await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA_HEX }] });
+        return true;
+      } catch (err) {
+        if (err?.code === 4902) {
+          try {
+            await eth.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: SEPOLIA_HEX, chainName: "Sepolia", rpcUrls: [PUBLIC_RPC],
+                nativeCurrency: { name: "Sepolia ETH", symbol: "SEP", decimals: 18 },
+                blockExplorerUrls: ["https://sepolia.etherscan.io"]
+              }]
+            });
+            return true;
+          } catch (e2) { console.error("add chain rejected", e2); setStatus("User rejected adding Sepolia."); return false; }
+        }
+        console.error("switch chain failed", err); setStatus("Switch to Sepolia in MetaMask."); return false;
       }
-
-      // ensure Sepolia
-      const ok = await ensureSepolia(eth);
-      if (!ok) return;
-
-      provider = new ethers.providers.Web3Provider(eth, "any");
-      signer   = provider.getSigner();
-      account  = await signer.getAddress();
-      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
-
-      const net = await provider.getNetwork();
-      netNameEl.textContent = `${net.name} (chainId: ${net.chainId})`;
-      addrShortEl.textContent = short(account);
-      explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-
-      connectBtn.textContent = "Connected: " + short(account);
-      connectBtn.disabled = true;
-      buyBtn.disabled = scratchBtn.disabled = prizeBtn.disabled = claimBtn.disabled = false;
-
-      eth.on?.("accountsChanged", () => location.reload());
-      eth.on?.("chainChanged",   () => location.reload());
-
-      await refreshStats();
-      await loadMyTickets();
-      setStatus("Connected.");
-    } catch (err) {
-      console.error("connect() failed", err);
-      setStatus("Connect failed. See console for details.");
     }
-  }
 
-  // Bindings
-  $("explorerLink").href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
-  connectBtn.onclick = connect;
-  genBtn.onclick = generateNonceAndCommit;
-  buyBtn.onclick = buy;
-  fillNonceBtn.onclick = fillNonce;
-  scratchBtn.onclick = scratch;
-  prizeBtn.onclick = showPrize;
-  claimBtn.onclick = claim;
+    async function refreshStats(){
+      ticketPriceWei = await contract.ticketPrice();
+      ticketPriceEl.textContent = weiToEth(ticketPriceWei) + " ETH";
+      const bank = await contract.bank();
+      bankEl.textContent = weiToEth(bank) + " ETH";
+      const total = await contract.ticketsCount();
+      totalEl.textContent = total.toString();
+    }
 
-  // Auto-init (loads read-only stats if MetaMask not injected)
-  connect();
-})();
-</script>
+    async function loadMyTickets(){
+      if(!account){ ticketsEl.innerHTML = `<div class="muted">Connect wallet to see your tickets.</div>`; return; }
+      ticketsEl.innerHTML = "";
+      const ids = await contract.ticketsOf(account);
+      if(ids.length === 0){ ticketsEl.innerHTML = `<div class="muted">No tickets yet.</div>`; return; }
+      for(const id of ids){
+        const t = await contract.tickets(id);
+        const status = t[3] ? (t[4] ? `<span class="ok">Scratched + Claimed</span>` : `<span class="ok">Scratched</span>`)
+                            : `<span class="muted">Purchased</span>`;
+        const prize = weiToEth(t[6]) + " ETH";
+        ticketsEl.insertAdjacentHTML("beforeend", `
+          <div class="ticket">
+            <div class="left">
+              <div><b>#${id}</b> • <span class="tag">tier ${t[5]}</span></div>
+              <div class="muted mono">player: ${t[0]}</div>
+            </div>
+            <div class="left">
+              <div class="muted">prize</div>
+              <div class="mono">${prize}</div>
+            </div>
+            <div class="left">
+              <div class="muted">status</div>
+              <div>${status}</div>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    async function generateNonceAndCommit(){
+      if(!account){ return alert("Connect wallet first."); }
+      const nonceHex = ethers.utils.hexlify(ethers.utils.randomBytes(32));
+      nonceInput.value = nonceHex;
+      commitInput.value = ethers.utils.solidityKeccak256(["address","bytes32"], [account, nonceHex]);
+    }
+
+    async function buy(){
+      try{
+        if(!ticketPriceWei) await refreshStats();
+        const commit = commitInput.value, nonceHex = nonceInput.value;
+        if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex (0x + 64 hex).");
+        if(!/^0x[0-9a-fA-F]{64}$/.test(commit))   return alert("Commit must be 32-byte hex.");
+        setStatus("Purchasing ticket…");
+        const tx = await contract.buyTicket(commit, { value: ticketPriceWei });
+        const rc = await tx.wait();
+        const ev = rc.events.find(e => e.event === "TicketBought");
+        const id = ev ? ev.args.ticketId.toString() : null;
+        if(id != null){ saveNonce(id, nonceHex); setStatus(`Ticket bought (#${id}). Nonce saved.`); scratchTicketId.value = id; }
+        else { setStatus("Ticket bought, but event not found (check Etherscan)."); }
+        await refreshStats(); await loadMyTickets();
+      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+    }
+
+    function fillNonce(){
+      const id = scratchTicketId.value.trim();
+      if(id === "") return alert("Enter a ticket ID.");
+      const n = getNonce(id);
+      if(!n) { setStatus("No nonce found in localStorage for this ticket id."); return; }
+      scratchNonce.value = n; setStatus("Nonce filled.");
+    }
+
+    async function scratch(){
+      try{
+        const id = scratchTicketId.value.trim(), nonceHex = scratchNonce.value.trim();
+        if(id === "") return alert("Enter a ticket ID.");
+        if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex.");
+        setStatus("Scratching…");
+        const tx = await contract.scratch(ethers.BigNumber.from(id), nonceHex);
+        await tx.wait(); setStatus("Scratch done."); await loadMyTickets();
+      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+    }
+
+    async function showPrize(){
+      try{
+        const id = scratchTicketId.value.trim();
+        if(id === "") return alert("Enter a ticket ID.");
+        const data = await contract.prizeForClient(ethers.BigNumber.from(id), account);
+        const [prizeWei] = ethers.utils.defaultAbiCoder.decode(["uint256"], data);
+        setStatus(`Prize: ${weiToEth(prizeWei)} ETH`);
+        if(ethers.BigNumber.from(prizeWei).gt(0)) claimBtn.classList.remove("ghost");
+      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+    }
+
+    async function claim(){
+      try{
+        const id = scratchTicketId.value.trim();
+        if(id === "") return alert("Enter a ticket ID.");
+        setStatus("Claiming…");
+        const tx = await contract.claim(ethers.BigNumber.from(id));
+        await tx.wait(); setStatus("Claimed."); await refreshStats(); await loadMyTickets();
+      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+    }
+
+    async function connect(){
+      try {
+        let eth = await detectEthereumProvider({ mustBeMetaMask: true });
+        if (!eth && window.ethereum) eth = window.ethereum;
+
+        if (!eth) {
+          provider = new ethers.providers.JsonRpcProvider(PUBLIC_RPC);
+          contract  = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+          netNameEl.textContent = "Sepolia (read-only)";
+          explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+          connectBtn.textContent = "MetaMask not detected";
+          buyBtn.disabled = scratchBtn.disabled = claimBtn.disabled = true; prizeBtn.disabled = false;
+          await refreshStats(); setStatus("Read-only mode. Install/enable MetaMask to make transactions.");
+          return;
+        }
+
+        try {
+          await eth.request({ method: "eth_requestAccounts" });
+        } catch (reqErr) {
+          if (reqErr?.code === -32002) { setStatus("MetaMask request pending. Open the extension window."); return; }
+          if (reqErr?.code === 4001)   { setStatus("Connection request rejected."); return; }
+          console.error("eth_requestAccounts error", reqErr); setStatus("Failed to request accounts. See console."); return;
+        }
+
+        const ok = await ensureSepolia(eth);
+        if (!ok) return;
+
+        provider = new ethers.providers.Web3Provider(eth, "any");
+        signer   = provider.getSigner();
+        account  = await signer.getAddress();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+        const net = await provider.getNetwork();
+        netNameEl.textContent = `${net.name} (chainId: ${net.chainId})`;
+        addrShortEl.textContent = short(account);
+        explorerLink.href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+
+        connectBtn.textContent = "Connected: " + short(account);
+        connectBtn.disabled = true;
+        buyBtn.disabled = scratchBtn.disabled = prizeBtn.disabled = claimBtn.disabled = false;
+
+        eth.on?.("accountsChanged", () => location.reload());
+        eth.on?.("chainChanged",   () => location.reload());
+
+        await refreshStats(); await loadMyTickets(); setStatus("Connected.");
+      } catch (err) { console.error("connect() failed", err); setStatus("Connect failed. See console for details."); }
+    }
+
+    // Bindings
+    $("explorerLink").href = `https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}`;
+    connectBtn.onclick = connect;
+    genBtn.onclick = generateNonceAndCommit;
+    buyBtn.onclick = buy;
+    fillNonceBtn.onclick = fillNonce;
+    scratchBtn.onclick = scratch;
+    prizeBtn.onclick = showPrize;
+    claimBtn.onclick = claim;
+
+    // Auto-init (loads read-only stats if MetaMask isn’t injected)
+    connect();
+  })();
+  </script>
 </body>
 </html>
