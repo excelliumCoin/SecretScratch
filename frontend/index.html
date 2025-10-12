@@ -8,10 +8,7 @@
   <!-- Robust ethers v5 UMD loader (CDN fallback: Cloudflare -> jsDelivr) -->
   <script>
     window.__loadEthers = new Promise((resolve, reject) => {
-      function done() {
-        if (window.ethers) resolve();
-        else reject(new Error("ethers not available after load"));
-      }
+      function done(){ if (window.ethers) resolve(); else reject(new Error("ethers not available after load")); }
       const s1 = document.createElement("script");
       s1.src = "https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js";
       s1.onload = done;
@@ -174,16 +171,16 @@
 
   <script>
   (async function () {
-    // Wait for ethers to be available
+    // Ethers hazır mı?
     try { await window.__loadEthers; }
-    catch (e) { console.error(e); alert("Failed to load ethers.js. Disable ad-blockers and reload."); return; }
+    catch (e) { console.error(e); alert("ethers.js yüklenemedi. Ad-blocker kapatıp yenileyin."); return; }
 
     // --- Config ---
     const CONTRACT_ADDRESS = "0x672251c1454912ffBE39d47d7BEaa6ACACffbaA4";
     const PUBLIC_RPC = "https://ethereum-sepolia.publicnode.com";
     const SEPOLIA_HEX = "0xaa36a7"; // 11155111
 
-    // --- ABI ---
+    // --- ABI (custom errors dahil) ---
     const ABI = [
       "function ticketPrice() view returns (uint256)",
       "function bank() view returns (uint256)",
@@ -196,7 +193,10 @@
       "function claim(uint256 ticketId)",
       "event TicketBought(uint256 indexed ticketId, address indexed player, bytes32 commit)",
       "event Scratched(uint256 indexed ticketId, uint8 tier, uint256 prizeWei)",
-      "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)"
+      "event Claimed(uint256 indexed ticketId, address indexed to, uint256 amount)",
+      "error NotOwner()", "error WrongPrice()", "error BadCommit()",
+      "error AlreadyScratched()", "error NotScratched()", "error AlreadyClaimed()",
+      "error NoPrize()", "error TransferFailed()"
     ];
 
     // --- DOM ---
@@ -238,6 +238,28 @@
       return data[id] || "";
     }
 
+    // --- Error decode helpers ---
+    const ERROR_MAP = {
+      NotOwner: "Only the owner can do this.",
+      WrongPrice: "Ticket price mismatch. Refresh and try again.",
+      BadCommit: "Nonce/commit does not match the ticket or caller.",
+      AlreadyScratched: "This ticket is already scratched.",
+      NotScratched: "This ticket has not been scratched yet.",
+      AlreadyClaimed: "Prize already claimed.",
+      NoPrize: "No prize on this ticket.",
+      TransferFailed: "Payout transfer failed."
+    };
+    const iface = new ethers.utils.Interface(ABI);
+    function decodeRevert(err){
+      const data = err?.error?.data ?? err?.data;
+      if (typeof data === "string" && data.startsWith("0x")){
+        try { const p = iface.parseError(data); if (p?.name) return p.name; } catch(_) {}
+      }
+      const msg = err?.error?.message || err?.message || String(err);
+      return msg.replace(/.*execution reverted:? ?/i, "").trim() || msg;
+    }
+    function friendly(nameOrMsg){ return ERROR_MAP[nameOrMsg] || nameOrMsg; }
+
     async function ensureSepolia(eth) {
       const chainId = await eth.request({ method: "eth_chainId" });
       if (chainId === SEPOLIA_HEX) return true;
@@ -249,11 +271,9 @@
           try {
             await eth.request({
               method: "wallet_addEthereumChain",
-              params: [{
-                chainId: SEPOLIA_HEX, chainName: "Sepolia", rpcUrls: [PUBLIC_RPC],
-                nativeCurrency: { name: "Sepolia ETH", symbol: "SEP", decimals: 18 },
-                blockExplorerUrls: ["https://sepolia.etherscan.io"]
-              }]
+              params: [{ chainId: SEPOLIA_HEX, chainName: "Sepolia", rpcUrls: [PUBLIC_RPC],
+                nativeCurrency:{ name:"Sepolia ETH", symbol:"SEP", decimals:18 },
+                blockExplorerUrls:["https://sepolia.etherscan.io"] }]
             });
             return true;
           } catch (e2) { console.error("add chain rejected", e2); setStatus("User rejected adding Sepolia."); return false; }
@@ -265,10 +285,8 @@
     async function refreshStats(){
       ticketPriceWei = await contract.ticketPrice();
       ticketPriceEl.textContent = weiToEth(ticketPriceWei) + " ETH";
-      const bank = await contract.bank();
-      bankEl.textContent = weiToEth(bank) + " ETH";
-      const total = await contract.ticketsCount();
-      totalEl.textContent = total.toString();
+      bankEl.textContent = weiToEth(await contract.bank()) + " ETH";
+      totalEl.textContent = (await contract.ticketsCount()).toString();
     }
 
     async function loadMyTickets(){
@@ -307,28 +325,33 @@
       commitInput.value = ethers.utils.solidityKeccak256(["address","bytes32"], [account, nonceHex]);
     }
 
+    // --- TX funcs with preflight (callStatic) + error decode ---
     async function buy(){
       try{
         if(!ticketPriceWei) await refreshStats();
         const commit = commitInput.value, nonceHex = nonceInput.value;
         if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex (0x + 64 hex).");
         if(!/^0x[0-9a-fA-F]{64}$/.test(commit))   return alert("Commit must be 32-byte hex.");
+
+        // preflight
+        try { await contract.callStatic.buyTicket(commit, { value: ticketPriceWei }); }
+        catch (e){ setStatus("Error: " + friendly(decodeRevert(e))); return; }
+
         setStatus("Purchasing ticket…");
-        const tx = await contract.buyTicket(commit, { value: ticketPriceWei });
-        const rc = await tx.wait();
+        const rc = await (await contract.buyTicket(commit, { value: ticketPriceWei })).wait();
         const ev = rc.events.find(e => e.event === "TicketBought");
         const id = ev ? ev.args.ticketId.toString() : null;
         if(id != null){ saveNonce(id, nonceHex); setStatus(`Ticket bought (#${id}). Nonce saved.`); scratchTicketId.value = id; }
         else { setStatus("Ticket bought, but event not found (check Etherscan)."); }
         await refreshStats(); await loadMyTickets();
-      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+      }catch(err){ console.error(err); setStatus("Error: " + friendly(decodeRevert(err))); }
     }
 
     function fillNonce(){
       const id = scratchTicketId.value.trim();
       if(id === "") return alert("Enter a ticket ID.");
       const n = getNonce(id);
-      if(!n) { setStatus("No nonce found in localStorage for this ticket id."); return; }
+      if(!n){ setStatus("No nonce found in localStorage for this ticket id."); return; }
       scratchNonce.value = n; setStatus("Nonce filled.");
     }
 
@@ -337,10 +360,14 @@
         const id = scratchTicketId.value.trim(), nonceHex = scratchNonce.value.trim();
         if(id === "") return alert("Enter a ticket ID.");
         if(!/^0x[0-9a-fA-F]{64}$/.test(nonceHex)) return alert("Nonce must be 32-byte hex.");
+
+        try { await contract.callStatic.scratch(ethers.BigNumber.from(id), nonceHex); }
+        catch (e){ setStatus("Error: " + friendly(decodeRevert(e))); return; }
+
         setStatus("Scratching…");
-        const tx = await contract.scratch(ethers.BigNumber.from(id), nonceHex);
-        await tx.wait(); setStatus("Scratch done."); await loadMyTickets();
-      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+        await (await contract.scratch(ethers.BigNumber.from(id), nonceHex)).wait();
+        setStatus("Scratch done."); await loadMyTickets();
+      }catch(err){ console.error(err); setStatus("Error: " + friendly(decodeRevert(err))); }
     }
 
     async function showPrize(){
@@ -351,17 +378,21 @@
         const [prizeWei] = ethers.utils.defaultAbiCoder.decode(["uint256"], data);
         setStatus(`Prize: ${weiToEth(prizeWei)} ETH`);
         if(ethers.BigNumber.from(prizeWei).gt(0)) claimBtn.classList.remove("ghost");
-      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+      }catch(err){ console.error(err); setStatus("Error: " + friendly(decodeRevert(err))); }
     }
 
     async function claim(){
       try{
         const id = scratchTicketId.value.trim();
         if(id === "") return alert("Enter a ticket ID.");
+
+        try { await contract.callStatic.claim(ethers.BigNumber.from(id)); }
+        catch (e){ setStatus("Error: " + friendly(decodeRevert(e))); return; }
+
         setStatus("Claiming…");
-        const tx = await contract.claim(ethers.BigNumber.from(id));
-        await tx.wait(); setStatus("Claimed."); await refreshStats(); await loadMyTickets();
-      }catch(err){ console.error(err); setStatus("Error: " + (err?.error?.message || err?.message || err)); }
+        await (await contract.claim(ethers.BigNumber.from(id))).wait();
+        setStatus("Claimed."); await refreshStats(); await loadMyTickets();
+      }catch(err){ console.error(err); setStatus("Error: " + friendly(decodeRevert(err))); }
     }
 
     async function connect(){
@@ -380,11 +411,10 @@
           return;
         }
 
-        try {
-          await eth.request({ method: "eth_requestAccounts" });
-        } catch (reqErr) {
-          if (reqErr?.code === -32002) { setStatus("MetaMask request pending. Open the extension window."); return; }
-          if (reqErr?.code === 4001)   { setStatus("Connection request rejected."); return; }
+        try { await eth.request({ method: "eth_requestAccounts" }); }
+        catch (reqErr){
+          if (reqErr?.code === -32002){ setStatus("MetaMask request pending. Open the extension window."); return; }
+          if (reqErr?.code === 4001){ setStatus("Connection request rejected."); return; }
           console.error("eth_requestAccounts error", reqErr); setStatus("Failed to request accounts. See console."); return;
         }
 
@@ -422,7 +452,7 @@
     prizeBtn.onclick = showPrize;
     claimBtn.onclick = claim;
 
-    // Auto-init (loads read-only stats if MetaMask isn’t injected)
+    // Auto-init (MetaMask yoksa read-only açılır)
     connect();
   })();
   </script>
